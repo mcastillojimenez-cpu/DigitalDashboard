@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diario de Bolsa</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f0f4f8;color:#1a1a2e;min-height:100vh}
+nav{background:#1D3557;padding:0 1.25rem;display:flex;align-items:center;height:52px;position:sticky;top:0;z-index:100;gap:0}
+.nav-brand{color:#fff;font-weight:700;font-size:14px;margin-right:.75rem;white-space:nowrap}
+.port-switcher{display:flex;gap:2px;margin-right:.75rem;background:rgba(0,0,0,0.25);border-radius:7px;padding:3px;flex-shrink:0}
+.port-btn{color:rgba(255,255,255,0.5);padding:4px 14px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;border:none;background:transparent;white-space:nowrap;transition:all .15s;font-family:inherit}
+.port-btn.pm{background:#1D9E75;color:#fff}
+.port-btn.pw{background:#534AB7;color:#fff}
+.nav-tabs{display:flex;overflow-x:auto;flex:1}
+.nav-tab{color:rgba(255,255,255,0.5);padding:0 12px;height:52px;display:flex;align-items:center;cursor:pointer;font-size:12.5px;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;background:none;border-top:none;border-left:none;border-right:none;font-family:inherit}
+.nav-tab:hover{color:#fff}
+.nav-tab.active{color:#fff;border-bottom-color:#1D9E75}
+.page{display:none;padding:1.1rem 1.25rem;max-width:1200px;margin:0 auto}
+.page.active{display:block}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:1rem}
+.kpi{background:#fff;border-radius:9px;padding:.7rem .9rem;border:0.5px solid #e2e8f0}
+.kl{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;font-weight:700}
+.kv{font-size:18px;font-weight:700;color:#1a1a2e;line-height:1.2}
+.kv.pos{color:#1D9E75}.kv.neg{color:#D85A30}
+.ks{font-size:10px;color:#94a3b8;margin-top:1px}
+
+.card{background:#fff;border-radius:11px;padding:1rem 1.25rem;border:0.5px solid #e2e8f0;margin-bottom:1rem}
+.ct{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.75rem}
+.card-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+@media(max-width:680px){.card-row{grid-template-columns:1fr}}
+.chart-wrap{position:relative;width:100%}
+
+/* FORM */
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:10px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.04em}
+.fg input,.fg select{padding:8px 10px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:13px;color:#1a1a2e;background:#fff;transition:border .15s;font-family:inherit}
+.fg input:focus,.fg select:focus{outline:none;border-color:#1D3557}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.full{grid-column:1/-1}
+
+/* SIDE BUTTONS */
+.side-btns{display:flex;gap:6px}
+.side-btn{flex:1;padding:9px 0;border:1.5px solid #e2e8f0;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;background:#fff;color:#64748b;transition:all .15s}
+.side-btn:hover{border-color:#aaa}
+.side-btn.buy-active{background:#E1F5EE;color:#0F6E56;border-color:#1D9E75}
+.side-btn.sell-active{background:#FAECE7;color:#993C1D;border-color:#D85A30}
+
+.qty-row{display:flex;gap:5px}
+.qty-row input{flex:1}
+.qty-add{padding:8px 11px;background:#e8ecf4;border:1.5px solid #e2e8f0;border-radius:7px;font-size:11.5px;font-weight:700;color:#1D3557;cursor:pointer;white-space:nowrap;font-family:inherit}
+.qty-add:hover{background:#d4daea}
+.total-preview{background:#f0f4f8;border-radius:7px;padding:10px 13px;display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+.total-preview span{font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase}
+.total-preview strong{font-size:20px;font-weight:800;color:#1D3557}
+.btn-confirm{width:100%;padding:11px;background:#1D9E75;color:#fff;border:none;border-radius:9px;font-size:13.5px;font-weight:700;cursor:pointer;margin-top:2px;transition:background .15s;font-family:inherit}
+.btn-confirm:hover{background:#0F6E56}
+.btn-sm{padding:3px 8px;border-radius:4px;font-size:10.5px;cursor:pointer;border:none;font-family:inherit;font-weight:700}
+.btn-del{background:#FAECE7;color:#993C1D}.btn-del:hover{background:#F5C4B3}
+.btn-edit{background:#E6F1FB;color:#185FA5}.btn-edit:hover{background:#B5D4F4}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:500;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:13px;padding:1.35rem;width:min(440px,94vw);max-height:90vh;overflow-y:auto}
+.modal-title{font-size:14px;font-weight:700;color:#1D3557;margin-bottom:.9rem}
+.modal-actions{display:flex;gap:7px;margin-top:.9rem;justify-content:flex-end}
+.btn-cancel{padding:8px 16px;background:#f0f4f8;border:none;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;color:#64748b}
+.btn-save{padding:8px 16px;background:#1D9E75;color:#fff;border:none;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+
+/* TABLE */
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{text-align:left;padding:6px 7px;color:#64748b;font-weight:700;border-bottom:1px solid #e2e8f0;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:#1D3557}
+th .sort-icon{margin-left:3px;opacity:.4;font-style:normal}
+th.sort-asc .sort-icon{opacity:1;color:#1D9E75}
+th.sort-desc .sort-icon{opacity:1;color:#1D9E75}
+td{padding:6px 7px;border-bottom:0.5px solid #f1f5f9;color:#1a1a2e;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#f8fafc}
+.badge{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:700}
+.bb{background:#E1F5EE;color:#0F6E56}.bs{background:#FAECE7;color:#993C1D}
+.pos{color:#1D9E75;font-weight:700}.neg{color:#D85A30;font-weight:700}
+
+.legend{display:flex;gap:11px;margin-bottom:6px;font-size:10.5px;color:#64748b;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend b{width:9px;height:9px;border-radius:2px;display:inline-block;flex-shrink:0}
+
+.alert{padding:7px 11px;border-radius:6px;font-size:11.5px;margin-bottom:.7rem}
+.alert-success{background:#E1F5EE;color:#0F6E56;border:1px solid #9FE1CB}
+.alert-error{background:#FAECE7;color:#993C1D;border:1px solid #F5C4B3}
+
+/* STYLISED BARS */
+.bar-list{display:flex;flex-direction:column;gap:6px}
+.bar-item{display:flex;align-items:center;gap:8px}
+.bar-sym{font-size:11px;font-weight:700;color:#1D3557;width:40px;flex-shrink:0;text-align:right}
+.bar-track{flex:1;background:#f0f4f8;border-radius:99px;height:20px;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;display:flex;align-items:center;padding:0 8px;min-width:28px}
+.bfp{background:linear-gradient(90deg,#1D9E75,#5DCAA5)}
+.bfn{background:linear-gradient(90deg,#D85A30,#F0997B)}
+.bar-lbl{font-size:10px;font-weight:700;color:#fff;white-space:nowrap}
+.bar-val{font-size:10.5px;color:#475569;width:68px;text-align:right;flex-shrink:0;font-weight:600}
+
+/* DISTRIBUTION BARS */
+.dist-list{display:flex;flex-direction:column;gap:5px}
+.dist-item{display:flex;align-items:center;gap:7px}
+.dist-sym{font-size:11px;font-weight:700;color:#1D3557;width:40px;flex-shrink:0;text-align:right}
+.dist-track{flex:1;background:#f0f4f8;border-radius:99px;height:16px;overflow:hidden}
+.dist-fill{height:100%;border-radius:99px;display:flex;align-items:center;justify-content:flex-end;padding:0 7px}
+.dist-pct{font-size:9.5px;font-weight:700;color:#fff;white-space:nowrap}
+.dist-val{font-size:10.5px;color:#475569;width:62px;text-align:right;flex-shrink:0}
+
+/* INDEX CHART HEADER */
+.chart-header{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.idx-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:5px}
+.idx-green{background:#E1F5EE;color:#0F6E56}
+.idx-gray{background:#f0f4f8;color:#475569}
+
+/* SPX form */
+.spx-row{display:flex;gap:6px;align-items:flex-end;margin-bottom:8px;flex-wrap:wrap}
+.spx-row input{padding:6px 9px;border:1.5px solid #e2e8f0;border-radius:6px;font-size:12px;font-family:inherit}
+.spx-row button{padding:6px 12px;background:#1D3557;color:#fff;border:none;border-radius:6px;font-size:11.5px;cursor:pointer;font-weight:700;font-family:inherit}
+
+/* DEEP DIVE */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:8px;margin-bottom:.9rem}
+.stat-box{background:#f8fafc;border-radius:7px;padding:.7rem .9rem;border:0.5px solid #e2e8f0}
+.stat-label{font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.stat-value{font-size:17px;font-weight:700;color:#1D3557}
+
+/* PIE LEGEND */
+.pie-legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pie-leg-item{display:flex;align-items:center;gap:4px;font-size:10.5px;color:#475569}
+.pie-leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+.empty{text-align:center;padding:2rem;color:#94a3b8;font-size:12.5px}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">Diario de Bolsa</div>
+  <div class="port-switcher">
+    <button class="port-btn pm" onclick="switchPortfolio('monthly',this)">Monthly</button>
+    <button class="port-btn" onclick="switchPortfolio('weekly',this)">Weekly</button>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard',this)">Dashboard</button>
+    <button class="nav-tab" onclick="showPage('nueva',this)">+ Operacion</button>
+    <button class="nav-tab" onclick="showPage('historial',this)">Historial</button>
+    <button class="nav-tab" onclick="showPage('posiciones',this)">Posiciones</button>
+    <button class="nav-tab" onclick="showPage('dividendos',this)">Dividendos</button>
+    <button class="nav-tab" onclick="showPage('deepdive',this)">Deep Dive</button>
+  </div>
+</nav>
+
+<!-- EDIT MODAL -->
+<div class="modal-bg" id="edit-modal">
+  <div class="modal">
+    <div class="modal-title">Editar operacion</div>
+    <div class="form-grid" style="gap:8px">
+      <div class="fg"><label>Fecha</label><input type="date" id="e-fecha"></div>
+      <div class="fg full"><label>Tipo</label>
+        <div class="side-btns">
+          <button class="side-btn" id="e-buy-btn" onclick="setEditSide('Buy')">Compra</button>
+          <button class="side-btn" id="e-sell-btn" onclick="setEditSide('Sell')">Venta</button>
+        </div>
+        <input type="hidden" id="e-tipo" value="Buy">
+      </div>
+      <div class="fg"><label>Simbolo</label><input type="text" id="e-sym" style="text-transform:uppercase"></div>
+      <div class="fg"><label>Precio ($)</label><input type="number" id="e-precio" step="0.0001" min="0"></div>
+      <div class="fg"><label>Cantidad</label><input type="number" id="e-qty" step="0.0001" min="0"></div>
+      <div class="fg"><label>Comision ($)</label><input type="number" id="e-comm" step="0.01" min="0"></div>
+      <div class="fg full"><label>Notas</label><input type="text" id="e-notas"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveEdit()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="kpis" id="kpis"></div>
+  <div class="card-row">
+    <div class="card">
+      <div class="ct">Evolucion P&L acumulado</div>
+      <div class="legend"><span><b style="background:#1D9E75"></b> P&L ($)</span><span><b style="background:#378ADD;opacity:.7"></b> Retorno %</span></div>
+      <div class="chart-wrap" style="height:190px"><canvas id="c-evol" role="img" aria-label="PL acumulado">P&L acumulado.</canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Distribucion cartera (posiciones abiertas)</div>
+      <div class="dist-list" id="dist-list" style="margin-top:4px"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="chart-header">
+      <div class="ct" style="margin:0">Rendimiento indexado — cartera vs SPX (base 100)</div>
+      <span class="idx-badge idx-green" id="idx-cart-badge">Cartera: —</span>
+      <span class="idx-badge idx-gray" id="idx-spx-badge">SPX: —</span>
+      <span style="font-size:11px;color:#64748b" id="idx-alfa"></span>
+    </div>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Ambas series parten de 100 el primer mes. Introduce el % mensual acumulado del SPX (ej: 3.54 para +3.54%) — <em>no el mensual, sino el acumulado desde inicio de cartera hasta ese mes</em>.</div>
+    <div class="spx-row">
+      <div><div style="font-size:9.5px;color:#64748b;font-weight:700;margin-bottom:2px;text-transform:uppercase">Mes</div><input type="month" id="spx-month" style="width:140px"></div>
+      <div><div style="font-size:9.5px;color:#64748b;font-weight:700;margin-bottom:2px;text-transform:uppercase">SPX acum. % (ej: 12.5)</div><input type="number" id="spx-val" placeholder="12.5" step="0.01" style="width:110px"></div>
+      <button onclick="addSpx()">Guardar</button>
+      <span id="spx-msg" style="font-size:11px;color:#1D9E75;align-self:center"></span>
+    </div>
+    <div class="legend"><span><b style="background:#1D9E75"></b> Cartera (indexada)</span><span><b style="background:#378ADD"></b> SPX (indexado)</span></div>
+    <div class="chart-wrap" style="height:210px"><canvas id="c-idx" role="img" aria-label="Rendimiento indexado vs SPX">Rendimiento indexado.</canvas></div>
+  </div>
+  <div class="card">
+    <div class="ct">P&L por accion — posiciones cerradas</div>
+    <div class="legend"><span><b style="background:#1D9E75"></b> Ganancia</span><span><b style="background:#D85A30"></b> Perdida</span></div>
+    <div class="bar-list" id="pnl-bars"></div>
+  </div>
+</div>
+
+<!-- NUEVA OPERACION -->
+<div class="page" id="page-nueva">
+  <div style="max-width:480px;margin:0 auto">
+    <div class="card">
+      <div class="ct">Nueva operacion — <span id="nueva-port" style="color:#1D9E75">Monthly</span></div>
+      <div id="form-alert"></div>
+      <div class="form-grid">
+        <div class="fg"><label>Fecha</label><input type="date" id="f-fecha"></div>
+        <div class="fg full"><label>Tipo</label>
+          <div class="side-btns">
+            <button class="side-btn" id="f-buy-btn" onclick="setSide('Buy')">Compra</button>
+            <button class="side-btn" id="f-sell-btn" onclick="setSide('Sell')">Venta</button>
+          </div>
+          <input type="hidden" id="f-tipo" value="">
+        </div>
+        <div class="fg" id="grp-sym"><label>Simbolo</label><input type="text" id="f-sym" placeholder="AAPL, NEM..." style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"></div>
+        <div class="fg" id="grp-sym-sel" style="display:none"><label>Simbolo (posicion abierta)</label>
+          <select id="f-sym-sel" onchange="onSymSelChange()"><option value="">— Selecciona —</option></select>
+        </div>
+        <div class="fg" id="grp-sell-type" style="display:none"><label>Tipo venta</label>
+          <select id="f-sell-type" onchange="onSellTypeChange()">
+            <option value="">— Selecciona —</option>
+            <option value="total">Venta total</option>
+            <option value="parcial">Venta parcial</option>
+          </select>
+        </div>
+        <div class="fg full"><label>Precio ($)</label><input type="number" id="f-precio" step="0.0001" min="0" oninput="updTotal()"></div>
+        <div class="fg full"><label>Cantidad</label>
+          <div class="qty-row">
+            <input type="number" id="f-qty" step="0.0001" min="0" oninput="updTotal()">
+            <button class="qty-add" onclick="toggleCalc()">+ Sumar</button>
+          </div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:2px" id="qty-hint"></div>
+        </div>
+        <div class="fg"><label>Comision ($)</label><input type="number" id="f-comm" step="0.01" min="0" value="0"></div>
+        <div class="fg"><label>Notas</label><input type="text" id="f-notas" placeholder="Opcional"></div>
+      </div>
+      <div id="qty-calc" style="display:none;background:#f8fafc;border-radius:7px;padding:10px;margin:7px 0;border:1px dashed #e2e8f0">
+        <div style="font-size:10px;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:6px">Suma de partes (broker)</div>
+        <div id="qty-parts" style="margin-bottom:6px;min-height:16px"></div>
+        <div style="display:flex;gap:5px">
+          <input type="number" id="qty-part-input" placeholder="Cantidad" step="0.0001" min="0" style="flex:1;padding:6px 9px;border:1.5px solid #e2e8f0;border-radius:6px;font-size:12.5px;font-family:inherit">
+          <button onclick="addQtyPart()" style="padding:6px 12px;background:#1D3557;color:#fff;border:none;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit">+</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px">
+          <span style="font-size:11.5px;color:#64748b">Total: <strong id="qty-acc" style="color:#1D3557">0</strong></span>
+          <button onclick="applyCalc()" style="padding:5px 12px;background:#1D9E75;color:#fff;border:none;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit">Aplicar</button>
+        </div>
+      </div>
+      <div class="total-preview"><span>Total operacion</span><strong id="f-total">$0.00</strong></div>
+      <button class="btn-confirm" onclick="confirmar()">CONFIRMAR OPERACION</button>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORIAL -->
+<div class="page" id="page-historial">
+  <div class="card">
+    <div class="ct" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Historial — <span id="hist-port" style="color:#1D9E75">Monthly</span></span>
+      <span id="op-count" style="font-size:10px;color:#94a3b8;font-weight:400"></span>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="hist-table">
+        <thead><tr>
+          <th onclick="sortHist('date')" data-col="date">Fecha<i class="sort-icon">↕</i></th>
+          <th onclick="sortHist('sym')" data-col="sym">Sym<i class="sort-icon">↕</i></th>
+          <th onclick="sortHist('side')" data-col="side">Tipo<i class="sort-icon">↕</i></th>
+          <th onclick="sortHist('qty')" data-col="qty" style="text-align:right">Qty<i class="sort-icon">↕</i></th>
+          <th onclick="sortHist('price')" data-col="price" style="text-align:right">Precio<i class="sort-icon">↕</i></th>
+          <th onclick="sortHist('importe')" data-col="importe" style="text-align:right">Importe<i class="sort-icon">↕</i></th>
+          <th onclick="sortHist('comm')" data-col="comm" style="text-align:right">Com.<i class="sort-icon">↕</i></th>
+          <th>Notas</th>
+          <th colspan="2"></th>
+        </tr></thead>
+        <tbody id="hist-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- POSICIONES -->
+<div class="page" id="page-posiciones">
+  <div class="card">
+    <div class="ct">Posiciones abiertas — <span id="pos-open-port" style="color:#1D9E75">Monthly</span></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Sym</th><th style="text-align:right">Shares</th><th style="text-align:right">P. entrada</th><th style="text-align:right">Valor est.</th><th style="text-align:right">Coste</th></tr></thead>
+        <tbody id="open-tbody"></tbody>
+      </table>
+      <p style="font-size:10px;color:#94a3b8;margin-top:6px">Valor estimado = shares × precio medio entrada. Sin precios live.</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">Posiciones cerradas — <span id="pos-closed-port" style="color:#1D9E75">Monthly</span></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Sym</th><th style="text-align:right">P. entrada</th><th style="text-align:right">P. salida</th><th style="text-align:right">Qty</th><th style="text-align:right">P&L bruto</th><th style="text-align:right">Com.</th><th style="text-align:right">P&L neto</th><th style="text-align:right">Retorno</th></tr></thead>
+        <tbody id="closed-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DIVIDENDOS -->
+<div class="page" id="page-dividendos">
+  <div style="max-width:440px">
+    <div class="card">
+      <div class="ct">Registrar dividendo — <span id="div-port" style="color:#1D9E75">Monthly</span></div>
+      <div class="form-grid">
+        <div class="fg"><label>Fecha</label><input type="date" id="d-fecha"></div>
+        <div class="fg"><label>Simbolo</label><input type="text" id="d-sym" placeholder="WDC" style="text-transform:uppercase"></div>
+        <div class="fg full"><label>Importe ($)</label><input type="number" id="d-amount" step="0.0001" min="0"></div>
+      </div>
+      <button class="btn-confirm" style="margin-top:9px" onclick="confirmarDiv()">REGISTRAR DIVIDENDO</button>
+      <div id="div-alert" style="margin-top:7px"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">Historial dividendos</div>
+    <table><thead><tr><th>Fecha</th><th>Sym</th><th style="text-align:right">Importe</th><th></th></tr></thead>
+    <tbody id="div-tbody"></tbody></table>
+  </div>
+</div>
+
+<!-- DEEP DIVE -->
+<div class="page" id="page-deepdive">
+  <div class="card">
+    <div class="ct">Analisis profundo — <span id="dd-port" style="color:#1D9E75">Monthly</span></div>
+    <div class="stat-grid" id="dd-stats"></div>
+  </div>
+  <div class="card-row">
+    <div class="card">
+      <div class="ct">Volumen por simbolo ($)</div>
+      <div class="chart-wrap" style="height:260px"><canvas id="c-vol" role="img" aria-label="Volumen por simbolo">Volumen.</canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Distribucion cartera (%)</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="c-pie" role="img" aria-label="Distribucion cartera">Distribucion.</canvas></div>
+      <div class="pie-legend" id="pie-legend"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">Retorno % por accion (posiciones cerradas)</div>
+    <div class="chart-wrap" style="height:260px"><canvas id="c-ret" role="img" aria-label="Retorno por accion">Retorno.</canvas></div>
+  </div>
+</div>
+
+<script>
+const SEED_M = [{"date":"2026-04-17","sym":"NEM","exch":"NYSE","side":"Sell","qty":1,"price":114.55,"comm":0,"notas":""},{"date":"2026-04-17","sym":"NEM","exch":"NYSE","side":"Buy","qty":1,"price":114.55,"comm":0,"notas":""},{"date":"2026-04-01","sym":"NEM","exch":"NYSE","side":"Sell","qty":34.1494,"price":111.58,"comm":1,"notas":""},{"date":"2026-03-10","sym":"NEM","exch":"NYSE","side":"Buy","qty":21.2345,"price":118.47,"comm":1,"notas":""},{"date":"2026-03-10","sym":"CIEN","exch":"NYSE","side":"Buy","qty":8.2039,"price":342.28,"comm":1,"notas":""},{"date":"2026-03-10","sym":"GLW","exch":"NYSE","side":"Buy","qty":20.5186,"price":136.52,"comm":1,"notas":""},{"date":"2026-03-10","sym":"ALB","exch":"NYSE","side":"Buy","qty":16.324,"price":171.52,"comm":1,"notas":""},{"date":"2026-03-10","sym":"LRCX","exch":"NASDAQ","side":"Buy","qty":13.0785,"price":214.09,"comm":1,"notas":""},{"date":"2026-03-10","sym":"TER","exch":"NASDAQ","side":"Buy","qty":9.3262,"price":300.23,"comm":1,"notas":""},{"date":"2026-03-10","sym":"STX","exch":"NASDAQ","side":"Buy","qty":7.2905,"price":384.08,"comm":1,"notas":""},{"date":"2026-03-10","sym":"FIX","exch":"NYSE","side":"Buy","qty":2.0225,"price":1387.39,"comm":1,"notas":""},{"date":"2026-03-10","sym":"WDC","exch":"NASDAQ","side":"Buy","qty":10.1962,"price":274.59,"comm":1,"notas":""},{"date":"2026-03-10","sym":"MU","exch":"NASDAQ","side":"Buy","qty":6.8962,"price":406.03,"comm":1,"notas":""},{"date":"2026-03-09","sym":"CIEN","exch":"NYSE","side":"Sell","qty":4.5,"price":294.84,"comm":1,"notas":""},{"date":"2026-03-09","sym":"NEM","exch":"NYSE","side":"Sell","qty":13.5,"price":111.58,"comm":1,"notas":""},{"date":"2026-03-09","sym":"ALB","exch":"NYSE","side":"Sell","qty":20,"price":159.13,"comm":1,"notas":""},{"date":"2026-03-09","sym":"GLW","exch":"NYSE","side":"Sell","qty":15,"price":124.11,"comm":1,"notas":""},{"date":"2026-03-09","sym":"LRCX","exch":"NASDAQ","side":"Sell","qty":15,"price":196.93,"comm":1,"notas":""},{"date":"2026-03-09","sym":"TER","exch":"NASDAQ","side":"Sell","qty":10,"price":276.28,"comm":1,"notas":""},{"date":"2026-03-09","sym":"FIX","exch":"NYSE","side":"Sell","qty":2.5,"price":1251.2,"comm":1,"notas":""},{"date":"2026-03-09","sym":"STX","exch":"NASDAQ","side":"Sell","qty":11.369,"price":347.75,"comm":1,"notas":""},{"date":"2026-03-09","sym":"MU","exch":"NASDAQ","side":"Sell","qty":10.1598,"price":358.23,"comm":1,"notas":""},{"date":"2026-03-09","sym":"WDC","exch":"NASDAQ","side":"Sell","qty":14.25,"price":243.81,"comm":1,"notas":""},{"date":"2026-03-02","sym":"CIEN","exch":"NYSE","side":"Buy","qty":4.6346,"price":354.74,"comm":1,"notas":""},{"date":"2026-03-02","sym":"NEM","exch":"NYSE","side":"Buy","qty":1.9356,"price":127.54,"comm":0,"notas":""},{"date":"2026-03-02","sym":"INTC","exch":"NASDAQ","side":"Sell","qty":0.7503,"price":45.02,"comm":0,"notas":""},{"date":"2026-03-02","sym":"INTC","exch":"NASDAQ","side":"Sell","qty":45,"price":45.02,"comm":0,"notas":""},{"date":"2026-03-02","sym":"INTC","exch":"NASDAQ","side":"Sell","qty":27,"price":45.02,"comm":1,"notas":""},{"date":"2026-03-02","sym":"CIEN","exch":"NYSE","side":"Buy","qty":4,"price":361.25,"comm":1,"notas":""},{"date":"2026-03-02","sym":"CIEN","exch":"NYSE","side":"Buy","qty":0.484,"price":360.57,"comm":0,"notas":""},{"date":"2026-03-02","sym":"CIEN","exch":"NYSE","side":"Buy","qty":0.0013,"price":361.51,"comm":0,"notas":""},{"date":"2026-03-02","sym":"NEM","exch":"NYSE","side":"Buy","qty":12,"price":130.97,"comm":0,"notas":""},{"date":"2026-03-02","sym":"NEM","exch":"NYSE","side":"Buy","qty":0.9781,"price":131.06,"comm":0,"notas":""},{"date":"2026-03-02","sym":"NEM","exch":"NYSE","side":"Buy","qty":0.0012,"price":131.23,"comm":0,"notas":""},{"date":"2026-03-02","sym":"AMD","exch":"NASDAQ","side":"Sell","qty":0.2325,"price":190.78,"comm":1,"notas":""},{"date":"2026-03-02","sym":"AMD","exch":"NASDAQ","side":"Sell","qty":17,"price":193.97,"comm":1,"notas":""},{"date":"2026-02-02","sym":"GLW","exch":"NYSE","side":"Buy","qty":1,"price":107.19,"comm":1,"notas":""},{"date":"2026-02-02","sym":"GLW","exch":"NYSE","side":"Buy","qty":0.1597,"price":107.11,"comm":0,"notas":""},{"date":"2026-02-02","sym":"GLW","exch":"NYSE","side":"Buy","qty":0.0001,"price":107.2,"comm":0.01,"notas":""},{"date":"2026-02-02","sym":"GLW","exch":"NYSE","side":"Buy","qty":0.0001,"price":107.19,"comm":0,"notas":""},{"date":"2026-02-02","sym":"NEM","exch":"NYSE","side":"Sell","qty":0.7847,"price":112.28,"comm":0.88,"notas":""},{"date":"2026-02-02","sym":"NEM","exch":"NYSE","side":"Sell","qty":29,"price":112.35,"comm":0.12,"notas":""},{"date":"2026-01-31","sym":"NEM","exch":"NYSE","side":"Buy","qty":29,"price":114.15,"comm":0.1,"notas":""},{"date":"2026-01-30","sym":"INTC","exch":"NASDAQ","side":"Buy","qty":0.0001,"price":47.29,"comm":0,"notas":""},{"date":"2026-01-30","sym":"INTC","exch":"NASDAQ","side":"Buy","qty":72.7502,"price":47.28,"comm":1,"notas":""},{"date":"2026-01-30","sym":"NEM","exch":"NYSE","side":"Buy","qty":0.7847,"price":114.24,"comm":0.9,"notas":""},{"date":"2026-01-30","sym":"APP","exch":"NASDAQ","side":"Sell","qty":0.0895,"price":494,"comm":0.44,"notas":""},{"date":"2026-01-30","sym":"APP","exch":"NASDAQ","side":"Sell","qty":4,"price":494.01,"comm":0.56,"notas":""},{"date":"2026-01-30","sym":"APP","exch":"NASDAQ","side":"Sell","qty":3,"price":494.02,"comm":0,"notas":""},{"date":"2026-01-30","sym":"HOOD","exch":"NASDAQ","side":"Sell","qty":33,"price":99.94,"comm":1.01,"notas":""},{"date":"2026-01-30","sym":"HOOD","exch":"NASDAQ","side":"Sell","qty":0.1389,"price":99.93,"comm":0,"notas":""},{"date":"2025-12-31","sym":"AMD","exch":"NASDAQ","side":"Buy","qty":0.2325,"price":215.32,"comm":0.5,"notas":""},{"date":"2025-12-31","sym":"AMD","exch":"NASDAQ","side":"Buy","qty":17,"price":215.29,"comm":0.5,"notas":""},{"date":"2025-12-31","sym":"AVGO","exch":"NASDAQ","side":"Sell","qty":10,"price":347.65,"comm":1,"notas":""},{"date":"2025-12-31","sym":"AVGO","exch":"NASDAQ","side":"Sell","qty":0.5437,"price":347.63,"comm":0,"notas":""},{"date":"2025-12-31","sym":"FIX","exch":"NYSE","side":"Buy","qty":0.0166,"price":937.97,"comm":0.16,"notas":""},{"date":"2025-12-31","sym":"FIX","exch":"NYSE","side":"Buy","qty":5,"price":936.87,"comm":0.84,"notas":""},{"date":"2025-12-31","sym":"GOOG","exch":"NASDAQ","side":"Sell","qty":14.9218,"price":314.64,"comm":1,"notas":""},{"date":"2025-12-31","sym":"TER","exch":"NASDAQ","side":"Buy","qty":20,"price":194.29,"comm":1,"notas":""},{"date":"2025-12-31","sym":"FSLR","exch":"NASDAQ","side":"Sell","qty":0.9735,"price":261.83,"comm":1,"notas":""},{"date":"2025-12-31","sym":"FSLR","exch":"NASDAQ","side":"Sell","qty":14,"price":261.92,"comm":0,"notas":""},{"date":"2025-12-26","sym":"ALB","exch":"NYSE","side":"Buy","qty":40,"price":148.34,"comm":1,"notas":""},{"date":"2025-12-26","sym":"ALB","exch":"NYSE","side":"Buy","qty":0.6475,"price":148.57,"comm":1,"notas":""},{"date":"2025-12-26","sym":"WBD","exch":"NASDAQ","side":"Sell","qty":9.9861,"price":28.77,"comm":1,"notas":""},{"date":"2025-12-26","sym":"WBD","exch":"NASDAQ","side":"Sell","qty":200,"price":28.77,"comm":0.09,"notas":""},{"date":"2025-11-28","sym":"GOOG","exch":"NASDAQ","side":"Buy","qty":14,"price":319.33,"comm":1,"notas":""},{"date":"2025-11-28","sym":"GOOG","exch":"NASDAQ","side":"Buy","qty":0.9218,"price":319.35,"comm":0,"notas":""},{"date":"2025-11-28","sym":"APH","exch":"NYSE","side":"Sell","qty":33.9738,"price":140.14,"comm":1.01,"notas":""},{"date":"2025-11-28","sym":"AVGO","exch":"NASDAQ","side":"Buy","qty":0.5473,"price":400.12,"comm":0,"notas":""},{"date":"2025-11-28","sym":"AVGO","exch":"NASDAQ","side":"Buy","qty":1,"price":400.11,"comm":0,"notas":""},{"date":"2025-11-28","sym":"AVGO","exch":"NASDAQ","side":"Buy","qty":9,"price":400.1,"comm":1,"notas":""},{"date":"2025-11-28","sym":"AMD","exch":"NASDAQ","side":"Sell","qty":19,"price":216.23,"comm":1,"notas":""},{"date":"2025-11-28","sym":"AMD","exch":"NASDAQ","side":"Sell","qty":0.3889,"price":216.22,"comm":1,"notas":""},{"date":"2025-11-28","sym":"FSLR","exch":"NASDAQ","side":"Buy","qty":0.9735,"price":273.83,"comm":1,"notas":""},{"date":"2025-11-28","sym":"FSLR","exch":"NASDAQ","side":"Buy","qty":1,"price":273.7,"comm":0,"notas":""},{"date":"2025-11-28","sym":"FSLR","exch":"NASDAQ","side":"Buy","qty":13,"price":273.82,"comm":0,"notas":""},{"date":"2025-11-28","sym":"PLTR","exch":"NASDAQ","side":"Sell","qty":0.0128,"price":167.08,"comm":0.02,"notas":""},{"date":"2025-11-28","sym":"PLTR","exch":"NASDAQ","side":"Sell","qty":24,"price":167.08,"comm":0.98,"notas":""},{"date":"2025-11-26","sym":"PLTR","exch":"NASDAQ","side":"Buy","qty":5,"price":167.74,"comm":1,"notas":""},{"date":"2025-11-26","sym":"AMD","exch":"NASDAQ","side":"Buy","qty":0.0107,"price":213.58,"comm":0.02,"notas":""},{"date":"2025-11-26","sym":"AMD","exch":"NASDAQ","side":"Buy","qty":5,"price":213.54,"comm":0.98,"notas":""},{"date":"2025-11-26","sym":"WBD","exch":"NASDAQ","side":"Buy","qty":0.7361,"price":23.4,"comm":0.17,"notas":""},{"date":"2025-11-26","sym":"WBD","exch":"NASDAQ","side":"Buy","qty":45,"price":23.39,"comm":0.83,"notas":""},{"date":"2025-11-26","sym":"PLTR","exch":"NASDAQ","side":"Buy","qty":1,"price":127.55,"comm":0,"notas":""},{"date":"2025-11-26","sym":"HOOD","exch":"NASDAQ","side":"Buy","qty":0.3889,"price":127.54,"comm":0,"notas":""},{"date":"2025-11-26","sym":"HOOD","exch":"NASDAQ","side":"Buy","qty":8,"price":127.55,"comm":1,"notas":""},{"date":"2025-11-26","sym":"APP","exch":"NASDAQ","side":"Buy","qty":1,"price":581.62,"comm":1,"notas":""},{"date":"2025-11-26","sym":"APP","exch":"NASDAQ","side":"Buy","qty":0.23,"price":581.99,"comm":0,"notas":""},{"date":"2025-11-26","sym":"APP","exch":"NASDAQ","side":"Buy","qty":0.8391,"price":581.74,"comm":0,"notas":""},{"date":"2025-11-26","sym":"LRCX","exch":"NASDAQ","side":"Buy","qty":0.8896,"price":155.31,"comm":1,"notas":""},{"date":"2025-11-26","sym":"LRCX","exch":"NASDAQ","side":"Buy","qty":6,"price":155.3,"comm":0,"notas":""},{"date":"2025-11-26","sym":"MU","exch":"NASDAQ","side":"Buy","qty":4,"price":231.17,"comm":1,"notas":""},{"date":"2025-11-26","sym":"MU","exch":"NASDAQ","side":"Buy","qty":0.6286,"price":231.18,"comm":0,"notas":""},{"date":"2025-11-26","sym":"APH","exch":"NYSE","side":"Buy","qty":0.0001,"price":138.55,"comm":0,"notas":""},{"date":"2025-11-26","sym":"APH","exch":"NYSE","side":"Buy","qty":6.7237,"price":138.53,"comm":1,"notas":""},{"date":"2025-11-26","sym":"STX","exch":"NASDAQ","side":"Buy","qty":3,"price":271.97,"comm":1,"notas":""},{"date":"2025-11-26","sym":"STX","exch":"NASDAQ","side":"Buy","qty":0.9481,"price":271.16,"comm":0,"notas":""},{"date":"2025-11-26","sym":"STX","exch":"NASDAQ","side":"Buy","qty":0.0003,"price":271.16,"comm":0,"notas":""},{"date":"2025-11-26","sym":"WDC","exch":"NASDAQ","side":"Buy","qty":6,"price":160.19,"comm":1,"notas":""},{"date":"2025-11-18","sym":"WDC","exch":"NASDAQ","side":"Sell","qty":0.5,"price":150.83,"comm":0.75,"notas":""},{"date":"2025-11-18","sym":"WDC","exch":"NASDAQ","side":"Sell","qty":7,"price":150.88,"comm":0.25,"notas":""},{"date":"2025-11-18","sym":"WBD","exch":"NASDAQ","side":"Sell","qty":49,"price":22.6,"comm":0.01,"notas":""},{"date":"2025-11-18","sym":"WBD","exch":"NASDAQ","side":"Sell","qty":5,"price":22.61,"comm":0.83,"notas":""},{"date":"2025-11-18","sym":"WBD","exch":"NASDAQ","side":"Sell","qty":0.76,"price":22.6,"comm":0.01,"notas":""},{"date":"2025-11-18","sym":"MU","exch":"NASDAQ","side":"Sell","qty":0.25,"price":226.13,"comm":0.57,"notas":""},{"date":"2025-11-18","sym":"MU","exch":"NASDAQ","side":"Sell","qty":5,"price":226.16,"comm":0.44,"notas":""},{"date":"2025-11-18","sym":"APH","exch":"NYSE","side":"Sell","qty":8,"price":130.46,"comm":1,"notas":""},{"date":"2025-11-18","sym":"APH","exch":"NYSE","side":"Sell","qty":0.75,"price":130.4,"comm":0,"notas":""},{"date":"2025-11-18","sym":"LRCX","exch":"NASDAQ","side":"Sell","qty":7,"price":143.51,"comm":1,"notas":""},{"date":"2025-11-18","sym":"LRCX","exch":"NASDAQ","side":"Sell","qty":0.5,"price":143.42,"comm":0,"notas":""},{"date":"2025-11-18","sym":"AMD","exch":"NASDAQ","side":"Sell","qty":2,"price":226.4,"comm":1,"notas":""},{"date":"2025-11-18","sym":"AMD","exch":"NASDAQ","side":"Sell","qty":2,"price":226.4,"comm":0,"notas":""},{"date":"2025-11-18","sym":"AMD","exch":"NASDAQ","side":"Sell","qty":0.8,"price":226.28,"comm":0,"notas":""},{"date":"2025-11-18","sym":"APP","exch":"NASDAQ","side":"Sell","qty":1,"price":526.66,"comm":1,"notas":""},{"date":"2025-11-18","sym":"APP","exch":"NASDAQ","side":"Sell","qty":0.75,"price":526.34,"comm":1,"notas":""},{"date":"2025-11-18","sym":"PLTR","exch":"NASDAQ","side":"Sell","qty":5,"price":166.64,"comm":1,"notas":""},{"date":"2025-11-18","sym":"PLTR","exch":"NASDAQ","side":"Sell","qty":1,"price":166.64,"comm":0,"notas":""},{"date":"2025-11-18","sym":"HOOD","exch":"NASDAQ","side":"Sell","qty":8,"price":114.17,"comm":1,"notas":""},{"date":"2025-11-18","sym":"HOOD","exch":"NASDAQ","side":"Sell","qty":0.25,"price":114.13,"comm":0,"notas":""},{"date":"2025-11-03","sym":"WBD","exch":"NASDAQ","side":"Buy","qty":219,"price":22.4,"comm":1.1,"notas":""},{"date":"2025-11-03","sym":"WDC","exch":"NASDAQ","side":"Buy","qty":30,"price":149.11,"comm":1,"notas":""},{"date":"2025-11-03","sym":"AMD","exch":"NASDAQ","side":"Buy","qty":18,"price":255.5,"comm":1,"notas":""},{"date":"2025-11-03","sym":"AMD","exch":"NASDAQ","side":"Buy","qty":0.1782,"price":255.5,"comm":0,"notas":""},{"date":"2025-11-03","sym":"AMD","exch":"NASDAQ","side":"Buy","qty":1,"price":255.49,"comm":0,"notas":""},{"date":"2025-11-03","sym":"HOOD","exch":"NASDAQ","side":"Buy","qty":33,"price":145.7,"comm":1,"notas":""},{"date":"2025-11-03","sym":"PLTR","exch":"NASDAQ","side":"Buy","qty":24,"price":204.96,"comm":1,"notas":""},{"date":"2025-11-03","sym":"LRCX","exch":"NASDAQ","side":"Buy","qty":0.8851,"price":159.3,"comm":0,"notas":""},{"date":"2025-11-03","sym":"LRCX","exch":"NASDAQ","side":"Buy","qty":30,"price":159.3,"comm":1,"notas":""},{"date":"2025-11-03","sym":"APH","exch":"NYSE","side":"Buy","qty":35,"price":140.5,"comm":1,"notas":""},{"date":"2025-11-03","sym":"APP","exch":"NASDAQ","side":"Buy","qty":7,"price":478.5,"comm":1,"notas":""},{"date":"2025-11-03","sym":"MU","exch":"NASDAQ","side":"Buy","qty":0.0002,"price":234.85,"comm":0.05,"notas":""},{"date":"2025-11-03","sym":"MU","exch":"NASDAQ","side":"Buy","qty":0.9408,"price":234.83,"comm":0,"notas":""},{"date":"2025-11-03","sym":"MU","exch":"NASDAQ","side":"Buy","qty":20,"price":235,"comm":1,"notas":""},{"date":"2025-11-03","sym":"STX","exch":"NASDAQ","side":"Buy","qty":0.7786,"price":262,"comm":0,"notas":""},{"date":"2025-11-03","sym":"STX","exch":"NASDAQ","side":"Buy","qty":18,"price":262,"comm":1,"notas":""}];
+const SEED_M_DIVS = [{"date":"2026-04-15","sym":"MU","amount":2.5584},{"date":"2026-04-08","sym":"LRCX","amount":0},{"date":"2026-03-18","sym":"WDC","amount":3.5625},{"date":"2026-03-13","sym":"TER","amount":2.6},{"date":"2026-01-14","sym":"MU","amount":2.3368},{"date":"2026-01-07","sym":"LRCX","amount":7.8714},{"date":"2025-12-18","sym":"WDC","amount":3.5625},{"date":"2025-12-15","sym":"GOOG","amount":3.1336}];
+const SEED_W = [{"date":"2026-01-26","sym":"ALB","exch":"NYSE","side":"Buy","qty":31,"price":188.5,"comm":0.07,"notas":""},{"date":"2026-01-26","sym":"MU","exch":"NASDAQ","side":"Buy","qty":15,"price":390.62,"comm":0.35,"notas":""},{"date":"2026-01-26","sym":"STX","exch":"NASDAQ","side":"Buy","qty":16,"price":354,"comm":0.34,"notas":""},{"date":"2026-01-26","sym":"WDC","exch":"NASDAQ","side":"Buy","qty":25,"price":239.6,"comm":0.38,"notas":""},{"date":"2026-02-09","sym":"ALB","exch":"NYSE","side":"Sell","qty":31,"price":162.5,"comm":0.39,"notas":""},{"date":"2026-02-09","sym":"SNDK","exch":"NASDAQ","side":"Buy","qty":13,"price":564,"comm":0.7,"notas":""},{"date":"2026-02-09","sym":"SNDK","exch":"NASDAQ","side":"Sell","qty":13,"price":562.26,"comm":0.36,"notas":""},{"date":"2026-02-09","sym":"SNDK","exch":"NYSE","side":"Buy","qty":10.7,"price":557.28,"comm":0.44,"notas":""},{"date":"2026-02-09","sym":"GTX","exch":"NYSE","side":"Buy","qty":118,"price":19.42,"comm":0,"notas":""},{"date":"2026-02-17","sym":"LRCX","exch":"NASDAQ","side":"Sell","qty":27,"price":231.66,"comm":0.4,"notas":""},{"date":"2026-02-17","sym":"TER","exch":"NYSE","side":"Buy","qty":20.5906,"price":305.99,"comm":0.35,"notas":""},{"date":"2026-02-19","sym":"GTX","exch":"NYSE","side":"Sell","qty":118,"price":19.27,"comm":0.46,"notas":""},{"date":"2026-02-23","sym":"STX","exch":"NASDAQ","side":"Sell","qty":16,"price":410.4,"comm":0.38,"notas":""},{"date":"2026-02-23","sym":"SNDK","exch":"NYSE","side":"Buy","qty":3.1852,"price":659.25,"comm":0.35,"notas":""},{"date":"2026-02-23","sym":"WDC","exch":"NYSE","side":"Buy","qty":7.5806,"price":284.95,"comm":0.35,"notas":""},{"date":"2026-02-23","sym":"MU","exch":"NYSE","side":"Buy","qty":5.1283,"price":421.18,"comm":0.35,"notas":""},{"date":"2026-02-23","sym":"TER","exch":"NYSE","side":"Buy","qty":6.7304,"price":320.96,"comm":0.35,"notas":""},{"date":"2026-02-23","sym":"CIEN","exch":"NASDAQ","side":"Buy","qty":25.8166,"price":336.57,"comm":0.35,"notas":""},{"date":"2026-03-10","sym":"TER","exch":"NYSE","side":"Buy","qty":0.3136,"price":302.93,"comm":0.035,"notas":""},{"date":"2026-03-30","sym":"TER","exch":"NYSE","side":"Sell","qty":27.6347,"price":298.36,"comm":0.35,"notas":""},{"date":"2026-04-06","sym":"APA","exch":"NYSE","side":"Buy","qty":190,"price":42.94,"comm":0.67,"notas":""},{"date":"2026-04-13","sym":"APA","exch":"NYSE","side":"Sell","qty":190,"price":38.98,"comm":0.89,"notas":""},{"date":"2026-04-13","sym":"LITE","exch":"NYSE","side":"Buy","qty":10.2333,"price":874.03,"comm":0.34,"notas":""},{"date":"2026-04-13","sym":"TER","exch":"NASDAQ","side":"Buy","qty":10,"price":368.24,"comm":0.34,"notas":""},{"date":"2026-01-26","sym":"LRCX","exch":"NYSE","side":"Buy","qty":27,"price":217.5,"comm":0.32,"notas":""},{"date":"2026-04-19","sym":"STX","exch":"NYSE","side":"Buy","qty":16,"price":354,"comm":0.35,"notas":""}];
+const SEED_W_DIVS = [{"date":"2026-03-09","sym":"TER","amount":3},{"date":"2026-04-06","sym":"MU","amount":3}];
+
+const IC = {monthly:47044.17, weekly:10000};
+const COLORS=['#378ADD','#1D9E75','#7F77DD','#D85A30','#BA7517','#D4537E','#185FA5','#0F6E56','#534AB7','#993C1D','#854F0B','#993556','#3B6D11','#5F5E5A','#0C447C','#A32D2D'];
+
+let P='monthly', editIdx=-1, qtyParts=[], histSort={col:'date',asc:false};
+
+const lget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}};
+const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const getTrades=(p=P)=>{const k=`bolsa_${p}_trades`;let t=lget(k,null);if(!t){t=p==='monthly'?SEED_M:SEED_W;lset(k,t);}return t;};
+const getDivs=(p=P)=>{const k=`bolsa_${p}_divs`;let d=lget(k,null);if(!d){d=p==='monthly'?SEED_M_DIVS:SEED_W_DIVS;lset(k,d);}return d;};
+const getSpx=(p=P)=>lget(`bolsa_${p}_spx`,{});
+const setTrades=(t,p=P)=>lset(`bolsa_${p}_trades`,t);
+const setDivs=(d,p=P)=>lset(`bolsa_${p}_divs`,d);
+const setSpx=(s,p=P)=>lset(`bolsa_${p}_spx`,s);
+
+const fmtU=(n,d=2)=>'$'+Math.abs(n).toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtS=(n,d=2)=>(n>=0?'+$':'-$')+Math.abs(n).toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtN=(n,d=2)=>n.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtP=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
+
+function computeOpen(trades){
+  const B={},S={};
+  trades.forEach(t=>{if(!B[t.sym])B[t.sym]=[];if(!S[t.sym])S[t.sym]=[];t.side==='Buy'?B[t.sym].push(t):S[t.sym].push(t);});
+  return Object.keys(B).map(sym=>{
+    const b=B[sym],s=S[sym]||[];
+    const bq=b.reduce((a,x)=>a+x.qty,0),sq=s.reduce((a,x)=>a+x.qty,0),rem=bq-sq;
+    if(rem<0.001)return null;
+    const avgB=b.reduce((a,x)=>a+x.price*x.qty,0)/bq;
+    return {sym,shares:rem,avgB,cost:rem*avgB,value:rem*avgB,exch:b[0].exch||'NASDAQ'};
+  }).filter(Boolean).sort((a,b)=>b.cost-a.cost);
+}
+
+function computeClosed(trades){
+  const B={},S={};
+  trades.forEach(t=>{if(!B[t.sym])B[t.sym]=[];if(!S[t.sym])S[t.sym]=[];t.side==='Buy'?B[t.sym].push(t):S[t.sym].push(t);});
+  return Object.keys(B).filter(s=>S[s]&&S[s].length).map(sym=>{
+    const b=B[sym],s=S[sym];
+    const bq=b.reduce((a,x)=>a+x.qty,0),sq=s.reduce((a,x)=>a+x.qty,0),mq=Math.min(bq,sq);
+    if(mq<0.001)return null;
+    const avgB=b.reduce((a,x)=>a+x.price*x.qty,0)/bq,avgS=s.reduce((a,x)=>a+x.price*x.qty,0)/sq;
+    const comm=[...b,...s].reduce((a,x)=>a+x.comm,0),pnlG=(avgS-avgB)*mq,pnlN=pnlG-comm;
+    return {sym,avgB,avgS,mq,pnlG,comm,pnlN,ret:(pnlN/(avgB*mq))*100};
+  }).filter(Boolean).sort((a,b)=>b.pnlN-a.pnlN);
+}
+
+// Cumulative portfolio return % by month (for indexed chart)
+function computeCumReturn(trades){
+  const cap=IC[P];
+  const months=[...new Set(trades.map(t=>t.date.slice(0,7)))].sort();
+  let cumPnl=0;
+  return months.map(mo=>{
+    const sells=trades.filter(t=>t.date.slice(0,7)===mo&&t.side==='Sell');
+    const buys=trades.filter(t=>t.date.slice(0,7)===mo&&t.side==='Buy');
+    const moSell=sells.reduce((a,t)=>a+t.qty*t.price-t.comm,0);
+    const moBuy=buys.reduce((a,t)=>a+t.qty*t.price+t.comm,0);
+    cumPnl+=moSell-moBuy;
+    return {mo, cumPct: cumPnl/cap*100};
+  });
+}
+
+// YTD: P&L from start of current year
+function computeYTD(trades){
+  const year=new Date().getFullYear().toString();
+  const cap=IC[P];
+  const ytdSell=trades.filter(t=>t.date.startsWith(year)&&t.side==='Sell').reduce((a,t)=>a+t.qty*t.price-t.comm,0);
+  const ytdBuy=trades.filter(t=>t.date.startsWith(year)&&t.side==='Buy').reduce((a,t)=>a+t.qty*t.price+t.comm,0);
+  return {pnl:ytdSell-ytdBuy, pct:(ytdSell-ytdBuy)/cap*100};
+}
+
+const charts={};
+const dc=id=>{if(charts[id]){charts[id].destroy();delete charts[id];}};
+
+// ─── PORTFOLIO SWITCHER ───────────────────────────────────────────────────────
+function switchPortfolio(p,btn){
+  P=p;
+  document.querySelectorAll('.port-btn').forEach(b=>{b.classList.remove('pm','pw');});
+  btn.classList.add(p==='monthly'?'pm':'pw');
+  const label=p==='monthly'?'Monthly':'Weekly', color=p==='monthly'?'#1D9E75':'#534AB7';
+  ['nueva-port','hist-port','pos-open-port','pos-closed-port','dd-port','div-port'].forEach(id=>{
+    const el=document.getElementById(id);if(el){el.textContent=label;el.style.color=color;}
+  });
+  const ap=document.querySelector('.page.active');
+  if(ap) renderPage(ap.id.replace('page-',''));
+}
+
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn)btn.classList.add('active');
+  renderPage(id);
+}
+function renderPage(id){({dashboard:renderDashboard,nueva:setupNueva,historial:renderHistorial,posiciones:renderPosiciones,dividendos:renderDividendos,deepdive:renderDeepDive}[id]||(() => {}))();}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function renderDashboard(){
+  const trades=getTrades(),divs=getDivs(),spx=getSpx(),cap=IC[P];
+  const open=computeOpen(trades),closed=computeClosed(trades);
+  const realPnl=closed.reduce((s,p)=>s+p.pnlN,0);
+  const totalDiv=divs.reduce((s,d)=>s+d.amount,0);
+  const comm=trades.reduce((s,t)=>s+t.comm,0);
+  const winners=closed.filter(p=>p.pnlN>0).length;
+  const firstDate=trades.filter(t=>t.side==='Buy').map(t=>t.date).sort()[0]||'';
+  const days=firstDate?Math.round((Date.now()-new Date(firstDate))/86400000):0;
+  const ytd=computeYTD(trades);
+  const portVal=open.reduce((s,p)=>s+p.value,0);
+
+  document.getElementById('kpis').innerHTML=`
+    <div class="kpi"><div class="kl">Valor cartera</div><div class="kv">${fmtU(portVal)}</div><div class="ks">Capital: ${fmtU(cap)}</div></div>
+    <div class="kpi"><div class="kl">G. realizada</div><div class="kv ${realPnl>=0?'pos':'neg'}">${fmtS(realPnl)}</div><div class="ks">${fmtP(realPnl/cap*100)} s/capital</div></div>
+    <div class="kpi"><div class="kl">G. no realizada</div><div class="kv" style="color:#94a3b8">N/A</div><div class="ks">Sin precios live</div></div>
+    <div class="kpi"><div class="kl">Ganancia total</div><div class="kv ${(realPnl+totalDiv)>=0?'pos':'neg'}">${fmtS(realPnl+totalDiv)}</div><div class="ks">${fmtP((realPnl+totalDiv)/cap*100)}</div></div>
+    <div class="kpi"><div class="kl">YTD</div><div class="kv ${ytd.pct>=0?'pos':'neg'}">${fmtP(ytd.pct)}</div><div class="ks">${fmtS(ytd.pnl)} este año</div></div>
+    <div class="kpi"><div class="kl">Dividendos</div><div class="kv pos">${fmtU(totalDiv)}</div></div>
+    <div class="kpi"><div class="kl">Win rate</div><div class="kv">${closed.length?Math.round(winners/closed.length*100):0}%</div><div class="ks">${winners}/${closed.length} cerradas</div></div>
+    <div class="kpi"><div class="kl">Peso original</div><div class="kv">${fmtU(cap)}</div><div class="ks">${days}d activo</div></div>
+    <div class="kpi"><div class="kl">Comisiones</div><div class="kv neg">-${fmtU(comm)}</div></div>
+  `;
+
+  // Distribution bars
+  const totalV=open.reduce((s,p)=>s+p.value,0);
+  document.getElementById('dist-list').innerHTML=open.length
+    ?open.map((p,i)=>{const pct=totalV>0?(p.value/totalV*100):0;return `<div class="dist-item"><div class="dist-sym">${p.sym}</div><div class="dist-track"><div class="dist-fill" style="width:${pct.toFixed(1)}%;background:${COLORS[i%COLORS.length]}"><span class="dist-pct">${pct.toFixed(1)}%</span></div></div><div class="dist-val">${fmtU(p.value,0)}</div></div>`;}).join('')
+    :'<div class="empty">Sin posiciones abiertas</div>';
+
+  // Evolution chart
+  const byDate=[...closed].sort((a,b)=>{
+    const ta=trades.filter(t=>t.sym===a.sym&&t.side==='Sell').map(t=>t.date).sort().pop()||'';
+    const tb=trades.filter(t=>t.sym===b.sym&&t.side==='Sell').map(t=>t.date).sort().pop()||'';
+    return ta.localeCompare(tb);
+  });
+  let cum=0;const eL=[],eP=[],ePct=[];
+  byDate.forEach(p=>{cum+=p.pnlN;eL.push(p.sym);eP.push(+cum.toFixed(2));ePct.push(+(cum/cap*100).toFixed(2));});
+  dc('evol');
+  charts['evol']=new Chart(document.getElementById('c-evol'),{type:'line',data:{labels:eL,datasets:[
+    {label:'P&L ($)',data:eP,borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.07)',fill:true,tension:0.3,pointRadius:3,borderWidth:2,yAxisID:'y'},
+    {label:'Retorno %',data:ePct,borderColor:'#378ADD',borderDash:[4,3],fill:false,tension:0.3,pointRadius:2,borderWidth:1.5,yAxisID:'y2'}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},datalabels:{display:false},tooltip:{callbacks:{label:c=>c.datasetIndex===0?fmtS(c.raw):fmtP(c.raw)}}},
+    scales:{x:{ticks:{font:{size:9},maxRotation:45,autoSkip:true},grid:{color:'rgba(0,0,0,0.04)'}},
+      y:{ticks:{callback:v=>fmtS(v),font:{size:9}},grid:{color:'rgba(0,0,0,0.04)'},position:'left'},
+      y2:{ticks:{callback:v=>fmtP(v),font:{size:9}},grid:{display:false},position:'right'}}
+  }});
+
+  // Indexed performance chart (base 100)
+  const cumRet=computeCumReturn(trades);
+  const idxLabels=cumRet.map(m=>m.mo);
+  // Portfolio indexed: start at 100, then 100 + cumPct
+  const idxCart=cumRet.map(m=>+(100+m.cumPct).toFixed(2));
+  // SPX indexed: user enters accumulated % from inception per month
+  const idxSpx=idxLabels.map(mo=>spx[mo]!==undefined?+(100+spx[mo]).toFixed(2):null);
+  const lastCart=idxCart.length?idxCart[idxCart.length-1]:100;
+  const lastSpx=idxSpx.filter(v=>v!==null).pop();
+  document.getElementById('idx-cart-badge').textContent=`Cartera: ${(lastCart-100).toFixed(2)}%`;
+  document.getElementById('idx-spx-badge').textContent=lastSpx?`SPX: ${(lastSpx-100).toFixed(2)}%`:'SPX: sin datos';
+  document.getElementById('idx-alfa').textContent=lastSpx?`Alfa: ${fmtP(lastCart-lastSpx)}`:'';
+
+  dc('idx');
+  charts['idx']=new Chart(document.getElementById('c-idx'),{type:'line',data:{labels:idxLabels,datasets:[
+    {label:'Cartera',data:idxCart,borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.06)',fill:true,tension:0.3,pointRadius:3,borderWidth:2},
+    {label:'SPX',data:idxSpx,borderColor:'#378ADD',borderDash:[5,3],fill:false,tension:0.3,pointRadius:3,borderWidth:1.5,spanGaps:true}
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},datalabels:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw} (${fmtP(c.raw-100)})`}}},
+    scales:{
+      x:{ticks:{font:{size:9},maxRotation:45,autoSkip:false},grid:{color:'rgba(0,0,0,0.04)'}},
+      y:{ticks:{callback:v=>v.toFixed(0),font:{size:9}},grid:{color:'rgba(0,0,0,0.04)'},min:80}
+    }
+  }});
+
+  // P&L bars
+  const maxA=Math.max(...closed.map(p=>Math.abs(p.pnlN)),1);
+  document.getElementById('pnl-bars').innerHTML=closed.length
+    ?[...closed].sort((a,b)=>b.pnlN-a.pnlN).map(p=>{
+      const pct=(Math.abs(p.pnlN)/maxA*100).toFixed(1);
+      return `<div class="bar-item"><div class="bar-sym">${p.sym}</div><div class="bar-track"><div class="bar-fill ${p.pnlN>=0?'bfp':'bfn'}" style="width:${pct}%"><span class="bar-lbl">${fmtP(p.ret)}</span></div></div><div class="bar-val ${p.pnlN>=0?'pos':'neg'}">${fmtS(p.pnlN)}</div></div>`;
+    }).join('')
+    :'<div class="empty">Sin posiciones cerradas</div>';
+}
+
+function addSpx(){
+  const mo=document.getElementById('spx-month').value;
+  const val=parseFloat(document.getElementById('spx-val').value);
+  if(!mo||isNaN(val))return;
+  const s=getSpx();s[mo]=val;setSpx(s);
+  document.getElementById('spx-msg').textContent=`✓ ${mo}: ${fmtP(val)} guardado`;
+  document.getElementById('spx-month').value='';document.getElementById('spx-val').value='';
+  renderDashboard();
+}
+
+// ─── NUEVA OPERACION ──────────────────────────────────────────────────────────
+function setupNueva(){
+  const lbl=P==='monthly'?'Monthly':'Weekly',col=P==='monthly'?'#1D9E75':'#534AB7';
+  document.getElementById('nueva-port').textContent=lbl;
+  document.getElementById('nueva-port').style.color=col;
+  document.getElementById('f-fecha').value=new Date().toISOString().slice(0,10);
+  document.getElementById('f-tipo').value='';
+  document.getElementById('f-buy-btn').className='side-btn';
+  document.getElementById('f-sell-btn').className='side-btn';
+  qtyParts=[];
+  document.getElementById('qty-calc').style.display='none';
+  document.getElementById('qty-parts').innerHTML='';
+  document.getElementById('qty-acc').textContent='0';
+}
+
+function setSide(side){
+  document.getElementById('f-tipo').value=side;
+  document.getElementById('f-buy-btn').className='side-btn'+(side==='Buy'?' buy-active':'');
+  document.getElementById('f-sell-btn').className='side-btn'+(side==='Sell'?' sell-active':'');
+  const isSell=side==='Sell';
+  document.getElementById('grp-sym').style.display=isSell?'none':'block';
+  document.getElementById('grp-sym-sel').style.display=isSell?'block':'none';
+  document.getElementById('grp-sell-type').style.display=isSell?'block':'none';
+  document.getElementById('f-sell-type').value='';
+  document.getElementById('qty-hint').textContent='';
+  if(isSell){
+    const open=computeOpen(getTrades());
+    const sel=document.getElementById('f-sym-sel');
+    sel.innerHTML='<option value="">— Selecciona —</option>';
+    open.forEach(p=>{const o=document.createElement('option');o.value=p.sym;o.dataset.shares=p.shares;o.textContent=`${p.sym} (${fmtN(p.shares,4)} shares)`;sel.appendChild(o);});
+  }
+}
+
+function setEditSide(side){
+  document.getElementById('e-tipo').value=side;
+  document.getElementById('e-buy-btn').className='side-btn'+(side==='Buy'?' buy-active':'');
+  document.getElementById('e-sell-btn').className='side-btn'+(side==='Sell'?' sell-active':'');
+}
+
+function onSymSelChange(){
+  const sel=document.getElementById('f-sym-sel');
+  document.getElementById('f-sell-type').value='';
+  document.getElementById('qty-hint').textContent='';
+}
+function onSellTypeChange(){
+  const t=document.getElementById('f-sell-type').value;
+  const sel=document.getElementById('f-sym-sel');
+  const opt=sel.options[sel.selectedIndex];
+  if(t==='total'&&opt?.dataset.shares){
+    const sh=parseFloat(opt.dataset.shares);
+    document.getElementById('f-qty').value=+sh.toFixed(4);
+    document.getElementById('qty-hint').textContent=`Total posicion: ${fmtN(sh,4)} shares`;
+    updTotal();
+  } else if(t==='parcial'){
+    document.getElementById('f-qty').value='';
+    document.getElementById('qty-hint').textContent='Introduce cantidad parcial';
+  }
+}
+function updTotal(){
+  const p=parseFloat(document.getElementById('f-precio').value)||0,q=parseFloat(document.getElementById('f-qty').value)||0;
+  document.getElementById('f-total').textContent=fmtU(p*q);
+}
+function toggleCalc(){
+  const el=document.getElementById('qty-calc');
+  el.style.display=el.style.display==='none'?'block':'none';
+  if(el.style.display==='block'){qtyParts=[];document.getElementById('qty-parts').innerHTML='';document.getElementById('qty-acc').textContent='0';}
+}
+function addQtyPart(){
+  const v=parseFloat(document.getElementById('qty-part-input').value);if(!v||v<=0)return;
+  qtyParts.push(v);renderParts();document.getElementById('qty-part-input').value='';document.getElementById('qty-part-input').focus();
+}
+function removeQtyPart(i){qtyParts.splice(i,1);renderParts();}
+function renderParts(){
+  const tot=qtyParts.reduce((a,x)=>a+x,0);
+  document.getElementById('qty-parts').innerHTML=qtyParts.map((v,i)=>`<span style="display:inline-block;background:#e8ecf4;border-radius:4px;padding:2px 7px;margin:2px;font-size:11px;font-weight:700;color:#1D3557">${fmtN(v,4)}<button onclick="removeQtyPart(${i})" style="border:none;background:none;color:#D85A30;cursor:pointer;margin-left:3px">×</button></span>`).join('');
+  document.getElementById('qty-acc').textContent=fmtN(tot,4);
+}
+function applyCalc(){
+  const tot=qtyParts.reduce((a,x)=>a+x,0);if(tot<=0)return;
+  document.getElementById('f-qty').value=+tot.toFixed(4);
+  document.getElementById('qty-calc').style.display='none';updTotal();
+}
+function showAlert(id,msg,type='success'){
+  const el=document.getElementById(id);
+  el.innerHTML=`<div class="alert alert-${type}">${msg}</div>`;
+  setTimeout(()=>el.innerHTML='',4000);
+}
+function confirmar(){
+  const fecha=document.getElementById('f-fecha').value;
+  const tipo=document.getElementById('f-tipo').value;
+  const isSell=tipo==='Sell';
+  const sym=(isSell?document.getElementById('f-sym-sel').value:document.getElementById('f-sym').value).trim().toUpperCase();
+  const precio=parseFloat(document.getElementById('f-precio').value);
+  const qty=parseFloat(document.getElementById('f-qty').value);
+  const comm=parseFloat(document.getElementById('f-comm').value)||0;
+  const notas=document.getElementById('f-notas').value.trim();
+  if(!fecha)return showAlert('form-alert','Introduce la fecha.','error');
+  if(!tipo)return showAlert('form-alert','Pulsa Compra o Venta.','error');
+  if(!sym)return showAlert('form-alert','Introduce el simbolo.','error');
+  if(!precio||precio<=0)return showAlert('form-alert','El precio debe ser > 0.','error');
+  if(!qty||qty<=0)return showAlert('form-alert','La cantidad debe ser > 0.','error');
+  const t=getTrades();t.push({date:fecha,sym,exch:'NASDAQ',side:tipo,qty,price:precio,comm,notas});setTrades(t);
+  showAlert('form-alert',`${tipo==='Buy'?'Compra':'Venta'} de ${fmtN(qty,4)} ${sym} @ ${fmtU(precio)} registrada.`);
+  setupNueva();
+  document.getElementById('f-precio').value='';document.getElementById('f-qty').value='';
+  document.getElementById('f-comm').value='0';document.getElementById('f-notas').value='';
+  document.getElementById('f-total').textContent='$0.00';document.getElementById('qty-hint').textContent='';
+  document.getElementById('grp-sym').style.display='block';
+  document.getElementById('grp-sym-sel').style.display='none';
+  document.getElementById('grp-sell-type').style.display='none';
+  document.getElementById('qty-calc').style.display='none';qtyParts=[];
+}
+
+// ─── HISTORIAL + SORT ─────────────────────────────────────────────────────────
+function sortHist(col){
+  if(histSort.col===col) histSort.asc=!histSort.asc;
+  else{histSort.col=col;histSort.asc=true;}
+  renderHistorial();
+}
+function renderHistorial(){
+  const trades=getTrades();
+  let sorted=[...trades].map((t,i)=>({...t,_i:i}));
+  const col=histSort.col, asc=histSort.asc;
+  sorted.sort((a,b)=>{
+    let va,vb;
+    if(col==='date'){va=a.date;vb=b.date;}
+    else if(col==='sym'){va=a.sym;vb=b.sym;}
+    else if(col==='side'){va=a.side;vb=b.side;}
+    else if(col==='qty'){va=a.qty;vb=b.qty;}
+    else if(col==='price'){va=a.price;vb=b.price;}
+    else if(col==='importe'){va=a.qty*a.price;vb=b.qty*b.price;}
+    else if(col==='comm'){va=a.comm;vb=b.comm;}
+    else{va=a.date;vb=b.date;}
+    if(va<vb)return asc?-1:1;if(va>vb)return asc?1:-1;return 0;
+  });
+  // Update header indicators
+  document.querySelectorAll('#hist-table th').forEach(th=>{
+    th.classList.remove('sort-asc','sort-desc');
+    const icon=th.querySelector('.sort-icon');if(icon)icon.textContent='↕';
+    if(th.dataset.col===col){
+      th.classList.add(asc?'sort-asc':'sort-desc');
+      if(icon)icon.textContent=asc?'↑':'↓';
+    }
+  });
+  document.getElementById('op-count').textContent=sorted.length+' operaciones';
+  document.getElementById('hist-tbody').innerHTML=sorted.map(t=>`<tr>
+    <td style="color:#64748b;white-space:nowrap">${t.date}</td>
+    <td style="font-weight:700">${t.sym}</td>
+    <td><span class="badge ${t.side==='Buy'?'bb':'bs'}">${t.side==='Buy'?'Compra':'Venta'}</span></td>
+    <td style="text-align:right">${fmtN(t.qty,4)}</td>
+    <td style="text-align:right">${fmtU(t.price)}</td>
+    <td style="text-align:right;font-weight:700">${fmtU(t.qty*t.price)}</td>
+    <td style="text-align:right;color:#94a3b8">${fmtU(t.comm)}</td>
+    <td style="color:#94a3b8;font-size:10px;max-width:80px">${t.notas||''}</td>
+    <td><button class="btn-sm btn-edit" onclick="openEdit(${t._i})">Editar</button></td>
+    <td><button class="btn-sm btn-del" onclick="delTrade(${t._i})">×</button></td>
+  </tr>`).join('');
+}
+function delTrade(i){if(!confirm('¿Eliminar?'))return;const t=getTrades();t.splice(i,1);setTrades(t);renderHistorial();}
+
+// ─── EDIT MODAL ───────────────────────────────────────────────────────────────
+function openEdit(i){
+  editIdx=i;
+  const t=getTrades()[i];
+  document.getElementById('e-fecha').value=t.date;
+  setEditSide(t.side);
+  document.getElementById('e-sym').value=t.sym;
+  document.getElementById('e-precio').value=t.price;
+  document.getElementById('e-qty').value=t.qty;
+  document.getElementById('e-comm').value=t.comm;
+  document.getElementById('e-notas').value=t.notas||'';
+  document.getElementById('edit-modal').classList.add('open');
+}
+function closeModal(){document.getElementById('edit-modal').classList.remove('open');editIdx=-1;}
+function saveEdit(){
+  if(editIdx<0)return;
+  const t=getTrades();
+  t[editIdx]={...t[editIdx],
+    date:document.getElementById('e-fecha').value,
+    side:document.getElementById('e-tipo').value,
+    sym:document.getElementById('e-sym').value.toUpperCase().trim(),
+    price:parseFloat(document.getElementById('e-precio').value)||0,
+    qty:parseFloat(document.getElementById('e-qty').value)||0,
+    comm:parseFloat(document.getElementById('e-comm').value)||0,
+    notas:document.getElementById('e-notas').value.trim()
+  };
+  setTrades(t);closeModal();renderHistorial();
+}
+
+// ─── POSICIONES ───────────────────────────────────────────────────────────────
+function renderPosiciones(){
+  const trades=getTrades(),open=computeOpen(trades),closed=computeClosed(trades);
+  document.getElementById('open-tbody').innerHTML=open.length
+    ?open.map(p=>`<tr><td style="font-weight:700">${p.sym}</td><td style="text-align:right">${fmtN(p.shares,4)}</td><td style="text-align:right">${fmtU(p.avgB,4)}</td><td style="text-align:right;font-weight:700">${fmtU(p.value)}</td><td style="text-align:right;color:#64748b">${fmtU(p.cost)}</td></tr>`).join('')
+    :'<tr><td colspan="5" class="empty">Sin posiciones abiertas</td></tr>';
+  document.getElementById('closed-tbody').innerHTML=closed.length
+    ?closed.map(p=>`<tr><td style="font-weight:700">${p.sym}</td><td style="text-align:right">${fmtU(p.avgB,4)}</td><td style="text-align:right">${fmtU(p.avgS,4)}</td><td style="text-align:right">${fmtN(p.mq,2)}</td><td style="text-align:right" class="${p.pnlG>=0?'pos':'neg'}">${fmtS(p.pnlG)}</td><td style="text-align:right;color:#94a3b8">${fmtU(p.comm)}</td><td style="text-align:right;font-weight:700" class="${p.pnlN>=0?'pos':'neg'}">${fmtS(p.pnlN)}</td><td style="text-align:right" class="${p.ret>=0?'pos':'neg'}">${fmtP(p.ret)}</td></tr>`).join('')
+    :'<tr><td colspan="8" class="empty">Sin posiciones cerradas</td></tr>';
+}
+
+// ─── DIVIDENDOS ───────────────────────────────────────────────────────────────
+function renderDividendos(){
+  const divs=getDivs(),sorted=[...divs].sort((a,b)=>b.date.localeCompare(a.date));
+  const tot=divs.reduce((s,d)=>s+d.amount,0);
+  document.getElementById('div-tbody').innerHTML=sorted.map((d)=>`<tr><td style="color:#64748b">${d.date}</td><td style="font-weight:700">${d.sym}</td><td style="text-align:right;font-weight:700;color:#1D9E75">${fmtU(d.amount,4)}</td><td><button class="btn-sm btn-del" onclick="delDiv(${divs.indexOf(d)})">×</button></td></tr>`).join('')
+    +`<tr style="border-top:2px solid #e2e8f0"><td colspan="2" style="font-weight:700;color:#1D3557">TOTAL</td><td style="text-align:right;font-weight:700;color:#1D9E75">${fmtU(tot)}</td><td></td></tr>`;
+}
+function confirmarDiv(){
+  const fecha=document.getElementById('d-fecha').value,sym=document.getElementById('d-sym').value.trim().toUpperCase();
+  const amount=parseFloat(document.getElementById('d-amount').value)||0;
+  if(!fecha||!sym)return showAlert('div-alert','Rellena todos los campos.','error');
+  const d=getDivs();d.push({date:fecha,sym,amount});setDivs(d);
+  showAlert('div-alert',`Dividendo de ${fmtU(amount,4)} para ${sym} registrado.`);
+  document.getElementById('d-fecha').value=new Date().toISOString().slice(0,10);
+  document.getElementById('d-sym').value='';document.getElementById('d-amount').value='';
+  renderDividendos();
+}
+function delDiv(i){if(!confirm('¿Eliminar?'))return;const d=getDivs();d.splice(i,1);setDivs(d);renderDividendos();}
+
+// ─── DEEP DIVE ────────────────────────────────────────────────────────────────
+function renderDeepDive(){
+  const trades=getTrades(),divs=getDivs(),cap=IC[P];
+  const open=computeOpen(trades),closed=computeClosed(trades);
+  const buyVol=trades.filter(t=>t.side==='Buy').reduce((s,t)=>s+t.qty*t.price,0);
+  const sellVol=trades.filter(t=>t.side==='Sell').reduce((s,t)=>s+t.qty*t.price,0);
+  const comm=trades.reduce((s,t)=>s+t.comm,0);
+  const totalDiv=divs.reduce((s,d)=>s+d.amount,0);
+  const realPnl=closed.reduce((s,p)=>s+p.pnlN,0);
+  const days=trades.length?Math.round((Date.now()-new Date(trades.map(t=>t.date).sort()[0]))/86400000):0;
+  const avgBuy=trades.filter(t=>t.side==='Buy').length?buyVol/trades.filter(t=>t.side==='Buy').length:0;
+  const best=closed.length?closed.reduce((a,b)=>b.pnlN>a.pnlN?b:a,closed[0]):null;
+  const worst=closed.length?closed.reduce((a,b)=>b.pnlN<a.pnlN?b:a,closed[0]):null;
+
+  document.getElementById('dd-stats').innerHTML=`
+    <div class="stat-box"><div class="stat-label">Volumen total</div><div class="stat-value">${fmtU(buyVol+sellVol,0)}</div></div>
+    <div class="stat-box"><div class="stat-label">Volumen compras</div><div class="stat-value">${fmtU(buyVol,0)}</div></div>
+    <div class="stat-box"><div class="stat-label">Volumen ventas</div><div class="stat-value">${fmtU(sellVol,0)}</div></div>
+    <div class="stat-box"><div class="stat-label">Operaciones</div><div class="stat-value">${trades.length}</div></div>
+    <div class="stat-box"><div class="stat-label">Simbolos</div><div class="stat-value">${new Set(trades.map(t=>t.sym)).size}</div></div>
+    <div class="stat-box"><div class="stat-label">Tamano medio compra</div><div class="stat-value">${fmtU(avgBuy,0)}</div></div>
+    <div class="stat-box"><div class="stat-label">Dias activo</div><div class="stat-value">${days}d</div></div>
+    <div class="stat-box"><div class="stat-label">Comisiones</div><div class="stat-value" style="color:#D85A30">-${fmtU(comm)}</div></div>
+    <div class="stat-box"><div class="stat-label">Dividendos</div><div class="stat-value" style="color:#1D9E75">${fmtU(totalDiv)}</div></div>
+    <div class="stat-box"><div class="stat-label">P&L realizado</div><div class="stat-value ${realPnl>=0?'pos':'neg'}" style="color:${realPnl>=0?'#1D9E75':'#D85A30'}">${fmtS(realPnl)}</div></div>
+    <div class="stat-box"><div class="stat-label">Mejor operacion</div><div class="stat-value" style="color:#1D9E75">${best?best.sym+' '+fmtS(best.pnlN):'—'}</div></div>
+    <div class="stat-box"><div class="stat-label">Peor operacion</div><div class="stat-value" style="color:#D85A30">${worst?worst.sym+' '+fmtS(worst.pnlN):'—'}</div></div>
+    <div class="stat-box"><div class="stat-label">Return on capital</div><div class="stat-value ${realPnl>=0?'pos':'neg'}" style="color:${realPnl>=0?'#1D9E75':'#D85A30'}">${fmtP(realPnl/cap*100)}</div></div>
+    <div class="stat-box"><div class="stat-label">Comis. s/volumen</div><div class="stat-value">${(buyVol+sellVol)>0?fmtP(comm/(buyVol+sellVol)*100):'0%'}</div></div>
+  `;
+
+  // Volume by symbol (horizontal bars)
+  const volSym={};trades.forEach(t=>{volSym[t.sym]=(volSym[t.sym]||0)+t.qty*t.price;});
+  const vS=Object.entries(volSym).sort((a,b)=>b[1]-a[1]);
+  const volH=Math.max(260,vS.length*28+80);
+  document.getElementById('c-vol').parentElement.style.height=volH+'px';
+  dc('vol');
+  charts['vol']=new Chart(document.getElementById('c-vol'),{type:'bar',
+    data:{labels:vS.map(v=>v[0]),datasets:[{label:'Volumen',data:vS.map(v=>+v[1].toFixed(2)),backgroundColor:COLORS.slice(0,vS.length),borderRadius:3}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},datalabels:{display:false},tooltip:{callbacks:{label:c=>fmtU(c.raw,0)}}},
+      scales:{x:{ticks:{callback:v=>fmtU(v,0),font:{size:9}},grid:{color:'rgba(0,0,0,0.04)'}},y:{ticks:{font:{size:10}}}}}
+  });
+
+  // Pie/doughnut with visible labels
+  const oV=open.map(p=>+p.value.toFixed(2)),oL=open.map(p=>p.sym);
+  const totalOV=oV.reduce((a,x)=>a+x,0);
+  dc('pie');
+  if(oV.length){
+    charts['pie']=new Chart(document.getElementById('c-pie'),{
+      type:'doughnut',
+      data:{labels:oL,datasets:[{data:oV,backgroundColor:COLORS.slice(0,oL.length),borderWidth:2,borderColor:'#fff'}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{
+          legend:{display:false},
+          datalabels:{
+            display:true,
+            formatter:(val,ctx)=>{const pct=(val/totalOV*100);return pct>4?pct.toFixed(1)+'%':'';},
+            color:'#fff',font:{weight:'bold',size:11},anchor:'center',align:'center'
+          },
+          tooltip:{callbacks:{label:c=>`${c.label}: ${fmtU(c.raw,0)} (${fmtP(c.raw/totalOV*100)})`}}
+        }
+      }
+    });
+    // Custom legend with values shown
+    document.getElementById('pie-legend').innerHTML=oL.map((l,i)=>`<div class="pie-leg-item"><div class="pie-leg-dot" style="background:${COLORS[i%COLORS.length]}"></div><span style="font-weight:700">${l}</span> ${fmtP(oV[i]/totalOV*100)} · ${fmtU(oV[i],0)}</div>`).join('');
+  }
+
+  // Retorno % chart with data labels
+  const rS=[...closed].sort((a,b)=>b.ret-a.ret);
+  dc('ret');
+  charts['ret']=new Chart(document.getElementById('c-ret'),{type:'bar',
+    data:{labels:rS.map(p=>p.sym),datasets:[{label:'Retorno %',data:rS.map(p=>+p.ret.toFixed(2)),backgroundColor:rS.map(p=>p.ret>=0?'#1D9E75':'#D85A30'),borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},
+        datalabels:{
+          display:true,
+          formatter:(val)=>fmtP(val),
+          color:(ctx)=>ctx.dataset.data[ctx.dataIndex]>=0?'#0F6E56':'#993C1D',
+          anchor:'end',align:(ctx)=>ctx.dataset.data[ctx.dataIndex]>=0?'top':'bottom',
+          font:{weight:'bold',size:9}
+        },
+        tooltip:{callbacks:{label:c=>fmtP(c.raw)}}
+      },
+      scales:{x:{ticks:{font:{size:9},maxRotation:45},grid:{color:'rgba(0,0,0,0.04)'}},
+        y:{ticks:{callback:v=>fmtP(v),font:{size:9}},grid:{color:'rgba(0,0,0,0.04)'}}}
+    }
+  });
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+Chart.register(ChartDataLabels);
+document.getElementById('f-fecha').value=new Date().toISOString().slice(0,10);
+document.getElementById('d-fecha').value=new Date().toISOString().slice(0,10);
+document.getElementById('edit-modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+renderDashboard();
+</script>
+</body>
+</html>
